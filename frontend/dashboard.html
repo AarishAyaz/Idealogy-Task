@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Categories & Products</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 0;
+        height: 100vh;
+        display: flex;
+        flex-direction: column; /* Enable header */
+      }
+
+      /* HEADER */
+      #header {
+        width: 100%;
+        background: #2c3e50;
+        padding: 15px 20px;
+        color: white;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        box-sizing: border-box;
+      }
+
+      #header h1 {
+        margin: 0;
+        font-size: 22px;
+      }
+
+      #logoutBtn {
+        background: #e74c3c;
+        border: none;
+        padding: 10px 16px;
+        border-radius: 6px;
+        color: white;
+        cursor: pointer;
+        font-weight: bold;
+        transition: 0.2s ease-in-out;
+      }
+
+      #logoutBtn:hover {
+        background: #c0392b;
+      }
+
+      /* Layout wrapper */
+      #wrapper {
+        display: flex;
+        flex: 1;
+        height: calc(100vh - 60px);
+      }
+
+      /* Sidebar */
+      #sidebar {
+        width: 250px;
+        background: #2c3e50;
+        color: white;
+        padding: 20px;
+        box-sizing: border-box;
+        overflow-y: auto;
+      }
+
+      .category-item {
+        padding: 10px;
+        margin-bottom: 5px;
+        background: #34495e;
+        cursor: pointer;
+        border-radius: 5px;
+      }
+
+      .category-item:hover {
+        background: #1abc9c;
+      }
+
+      /* Content */
+      #content {
+        flex: 1;
+        padding: 20px;
+        overflow-y: auto;
+      }
+
+      .product-card {
+        border: 1px solid #ddd;
+        padding: 15px;
+        margin-bottom: 15px;
+        border-radius: 5px;
+        display: flex;
+        align-items: center;
+      }
+
+      .product-card img {
+        width: 100px;
+        height: 100px;
+        object-fit: cover;
+        margin-right: 15px;
+        border-radius: 5px;
+      }
+
+      @media (max-width: 768px) {
+        #wrapper {
+          flex-direction: column;
+        }
+        #sidebar {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- HEADER WITH LOGOUT BUTTON -->
+    <div id="header">
+      <h1>Dashboard</h1>
+      <button id="logoutBtn">Logout</button>
+    </div>
+
+    <!-- BODY WRAPPER -->
+    <div id="wrapper">
+      <div id="sidebar">
+        <h2>Categories</h2>
+        <div id="category-list"></div>
+      </div>
+
+      <div id="content">
+        <h2>Products</h2>
+        <div id="product-list">
+          <p>Select a category to view products...</p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const categoryAPI = "http://localhost/idealogytask/api/category.php";
+      const productAPI = "http://localhost/idealogytask/api/products.php";
+      const loginCheckAPI = "http://localhost/idealogytask/api/check_login.php";
+
+      let products = [];
+      let isLoggedIn = false;
+
+      // Check if user is logged in
+      fetch(loginCheckAPI)
+        .then((res) => res.json())
+        .then((data) => {
+          isLoggedIn = data.logged_in || false;
+        })
+        .catch((err) => console.error("Login check failed", err));
+
+      // Fetch categories
+      fetch(categoryAPI)
+        .then((res) => res.json())
+        .then((data) => renderCategories(data))
+        .catch((err) => console.error("Error fetching categories:", err));
+
+      // Fetch all products once
+      fetch(productAPI)
+        .then((res) => res.json())
+        .then((data) => {
+          products = data;
+        })
+        .catch((err) => console.error("Error fetching products:", err));
+
+      // Render categories in sidebar
+      function renderCategories(categories) {
+        const container = document.getElementById("category-list");
+        container.innerHTML = "";
+
+        categories.forEach((cat) => {
+          const div = document.createElement("div");
+          div.className = "category-item";
+          div.textContent = cat.name;
+          div.dataset.id = cat.id;
+
+          div.addEventListener("click", () => {
+            showProductsByCategory(cat.id, cat.name);
+          });
+
+          container.appendChild(div);
+        });
+      }
+
+      // Display products filtered by category
+      function showProductsByCategory(categoryId, categoryName) {
+        const container = document.getElementById("product-list");
+        container.innerHTML = `<h3>Products in "${categoryName}"</h3>`;
+
+        const filtered = products.filter((p) => p.category_id == categoryId);
+
+        if (filtered.length === 0) {
+          container.innerHTML += "<p>No products in this category.</p>";
+          return;
+        }
+
+        filtered.forEach((p) => {
+          const div = document.createElement("div");
+          div.className = "product-card";
+
+          div.innerHTML = `
+                    <img src="${
+                      p.image_url || "https://via.placeholder.com/100"
+                    }" alt="${p.name}">
+                    <div class="product-info">
+                        <h3>${p.name}</h3>
+                        <p>${p.description || "No description"}</p>
+                        <p>SKU: ${p.sku || "-"}</p>
+${
+  isLoggedIn
+    ? `<p>Price: $${p.price || "0.00"}</p>`
+    : `<p><a href="http://localhost/idealogytask/frontend/login.html" style="color:red; font-weight:bold; text-decoration:none;">Login to see price</a></p>`
+}
+                    </div>
+                `;
+
+          container.appendChild(div);
+        });
+      }
+
+      // Logout button action
+      document.getElementById("logoutBtn").addEventListener("click", () => {
+        fetch("http://localhost/idealogytask/api/logout.php")
+          .then((res) => res.json())
+          .then((data) => {
+            if (data.success) {
+              alert("Logged out successfully");
+              location.reload();
+            }
+          })
+          .catch((err) => console.error("Logout failed", err));
+      });
+    </script>
+  </body>
+</html>
